@@ -11,8 +11,8 @@ Its primary job is **pre-sales enablement**: solution engineers re-skin and re-c
 - **Next.js 16.3.5** — App Router, TypeScript (no Pages Router)
 - **React 19.3.0**
 - **Tailwind CSS v4** (4.3.x) — configured via `@import "tailwindcss"` in `app/globals.css`; design tokens live in `styles/tokens.css` (there is no `tailwind.config.*`)
-- **@optimizely/cms-sdk ^2.2.0** — headless content client (Optimizely Graph)
-- **@optimizely/cms-cli ^2.2.0** — syncs TypeScript content-type definitions to the CMS (`yarn cms:push` / `cms:pull`)
+- **@optimizely/cms-sdk ^3.0.0** — headless content client (Optimizely Graph)
+- **@optimizely/cms-cli ^3.0.0** — syncs TypeScript content-type definitions to the CMS (`yarn cms:push` / `cms:pull`)
 - **Recharts** — powers the ChartBlock data visualizations
 - **Embla Carousel** (`embla-carousel-react`) — carousel engine behind the SliderBlock's four presentation styles
 
@@ -159,6 +159,15 @@ To set the default:
 4. Enable the **Default application** toggle.
 
 Once set, shared block previews will load in the Visual Builder iframe using this site's preview URL.
+
+### Multilingual sites — translate the ThemeManager per language
+
+The ThemeManager item whose **Front-end Domain** matches your site must be **created (translated) in every language you want to use**, then published in each one. Only language versions carry the translated site chrome:
+
+- **Translated per language:** Primary Navigation (the whole nav tree, labels and links), CTA Label, Logo Alt Text, Copyright, Site Name, Default Meta Description, and Organization Summary.
+- **Shared across languages** (edited in the default language only): Front-end Domain, logo, colors and theme axes, CTA URL, Footer Block reference, and all integration IDs.
+
+If a language has no ThemeManager version, the site still renders, falling back to the English (default-locale) theme, so colors and integrations stay intact. The header, nav, and SEO defaults then show in English on that language's pages. The referenced **Footer** block works the same way: translate it in each language for a localized footer, otherwise English is used.
 
 ## CMP Content Preview
 

@@ -1,6 +1,7 @@
 import { contentType } from '@optimizely/cms-sdk'
 import { PageSeoSettings } from './PageSeoSettings'
 import { PageAdminSettings } from './PageAdminSettings'
+import { enableExternalPreviewProperty } from './_shared/externalPreview'
 
 export const BlankExperience = contentType({
   key: 'BlankExperience',
@@ -17,6 +18,8 @@ export const BlankExperience = contentType({
     productId: { type: 'string', format: 'shortString', displayName: 'TestProduct', sortOrder: 0 },
     BlankExperienceSeoSettings: { type: 'component', contentType: PageSeoSettings, displayName: 'SEO Settings', group: 'SeoSettings', sortOrder: 10 },
     PageAdminSettings:          { type: 'component', contentType: PageAdminSettings, displayName: 'Page Admin Settings', group: 'AdminSettings', sortOrder: 10 },
+
+    enableExternalPreview: enableExternalPreviewProperty,
 
     // ── SEO / Search & Discovery ──────────────────────────────────────────────
     // Identical field keys to OT_BlogPage so lib/metadata.ts has one code path.
