@@ -4,7 +4,9 @@ export const OT_LandingSection = displayTemplate({
   key: 'OT_LandingSection',
   displayName: 'Landing Section',
   baseType: '_section',
-  isDefault: true,
+  // Not default: this CMS instance is shared with the opti-astro frontends,
+  // whose DefaultSection template must stay the default. Pick this one explicitly.
+  isDefault: false,
   settings: {
     gridWidth: {
       displayName: 'Content width',

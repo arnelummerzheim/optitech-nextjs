@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useCallback, useEffect } from 'react'
+import { useState, useMemo, useCallback, useEffect, useSyncExternalStore } from 'react'
 import { LayoutGrid, List, ChevronRight, ExternalLink } from 'lucide-react'
 import type { BlogFeedPost } from '@/lib/blogFeed'
 import Pagination from '@/components/ui/Pagination'
@@ -23,6 +23,89 @@ function topicLabel(t: string): string {
   return TOPIC_LABELS[t] ?? t.charAt(0).toUpperCase() + t.slice(1)
 }
 
+// ─── Enrichment (format / tags / personas) ────────────────────────────────────
+// Posts enriched by an agent (e.g. Opal) or an editor carry a content format,
+// tags and target personas. The persona bar only renders when at least one post
+// has personas, so feeds without enrichment look exactly as before.
+
+const PERSONAS = ['einsteiger', 'trader', 'anleger', 'berater'] as const
+
+const LABELS = {
+  en: {
+    viewAs: 'View as', all: 'All', clearTag: 'Clear tag filter',
+    personas: { einsteiger: 'Beginner', trader: 'Trader', anleger: 'Investor', berater: 'Advisor' },
+    formats:  { video: 'Video', webinar: 'Webinar', research: 'Research', article: 'Article' },
+  },
+  de: {
+    viewAs: 'Ansicht als', all: 'Alle', clearTag: 'Tag-Filter entfernen',
+    personas: { einsteiger: 'Einsteiger', trader: 'Trader', anleger: 'Anleger', berater: 'Berater' },
+    formats:  { video: 'Video', webinar: 'Webinar', research: 'Research', article: 'Artikel' },
+  },
+} as const
+
+type Lang = keyof typeof LABELS
+
+function useLang(mounted: boolean): Lang {
+  if (!mounted) return 'en'
+  return document.documentElement.lang?.toLowerCase().startsWith('de') ? 'de' : 'en'
+}
+
+const URL_FILTER_EVENT = 'ot-url-filter'
+
+function subscribeUrl(onChange: () => void) {
+  window.addEventListener('popstate', onChange)
+  window.addEventListener(URL_FILTER_EVENT, onChange)
+  return () => {
+    window.removeEventListener('popstate', onChange)
+    window.removeEventListener(URL_FILTER_EVENT, onChange)
+  }
+}
+
+/** Reads ?persona= / ?tag= from the URL; writes them back without a navigation. */
+function useUrlFilter(name: 'persona' | 'tag'): [string | null, (v: string | null) => void] {
+  const value = useSyncExternalStore(
+    subscribeUrl,
+    () => new URLSearchParams(window.location.search).get(name),
+    () => null,
+  )
+  const update = useCallback((v: string | null) => {
+    const url = new URL(window.location.href)
+    if (v) url.searchParams.set(name, v)
+    else url.searchParams.delete(name)
+    window.history.replaceState(null, '', url)
+    window.dispatchEvent(new Event(URL_FILTER_EVENT))
+  }, [name])
+  return [value, update]
+}
+
+function FormatBadge({ format, lang }: { format?: string; lang: Lang }) {
+  if (!format || format === 'article') return null
+  const label = LABELS[lang].formats[format as keyof (typeof LABELS)['en']['formats']] ?? format
+  return (
+    <span className="absolute top-sm left-sm rounded-ot-control bg-canvas/90 px-xs py-[3px] text-label uppercase tracking-label font-semibold text-fg">
+      {label}
+    </span>
+  )
+}
+
+function TagList({ tags, onBrand }: { tags?: string[]; onBrand: boolean }) {
+  if (!tags?.length) return null
+  return (
+    <ul className="mt-sm flex flex-wrap gap-xs" aria-label="Tags">
+      {tags.slice(0, 3).map(t => (
+        <li
+          key={t}
+          className={`rounded-ot-control px-xs py-[2px] text-label border ${
+            onBrand ? 'border-fg-on-brand/20 text-fg-on-brand/70' : 'border-fg/12 text-fg-muted'
+          }`}
+        >
+          {t}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function formatDate(iso: string): string {
   try {
     return new Intl.DateTimeFormat(undefined, {
@@ -41,7 +124,7 @@ function isExternalUrl(url: string, mounted: boolean): boolean {
 
 // ─── BlogCard ─────────────────────────────────────────────────────────────────
 
-function BlogCard({ post, onBrand, mounted }: { post: BlogFeedPost; onBrand: boolean; mounted: boolean }) {
+function BlogCard({ post, onBrand, mounted, lang }: { post: BlogFeedPost; onBrand: boolean; mounted: boolean; lang: Lang }) {
   const imageUrl  = post.featuredImage?.url?.default
   const postUrl   = post._metadata?.url?.default ?? '#'
   const published = post._metadata?.published
@@ -59,7 +142,8 @@ function BlogCard({ post, onBrand, mounted }: { post: BlogFeedPost; onBrand: boo
       }`}
     >
       {/* Thumbnail */}
-      <div className="aspect-video overflow-hidden">
+      <div className="relative aspect-video overflow-hidden">
+        <FormatBadge format={post.contentFormat} lang={lang} />
         {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -103,6 +187,7 @@ function BlogCard({ post, onBrand, mounted }: { post: BlogFeedPost; onBrand: boo
             </span>
           )}
         </div>
+        <TagList tags={post.tags} onBrand={onBrand} />
       </div>
     </a>
   )
@@ -290,11 +375,24 @@ export default function BlogFeedClient({
 
   useEffect(() => { setMounted(true) }, [])
 
+  const lang                  = useLang(mounted)
+  const [persona, setPersona] = useUrlFilter('persona')
+  const [tag,     setTag]     = useUrlFilter('tag')
+  const hasPersonas           = posts.some(p => p.personas?.length)
+
   // ── Filtering ──────────────────────────────────────────────────────────────
   const filtered = useMemo(
-    () => activeTopic ? posts.filter(p => p.topic === activeTopic) : posts,
-    [posts, activeTopic],
+    () => posts.filter(p =>
+      (!activeTopic || p.topic === activeTopic) &&
+      (!persona || p.personas?.includes(persona)) &&
+      (!tag || p.tags?.some(t => t.toLowerCase() === tag.toLowerCase()))),
+    [posts, activeTopic, persona, tag],
   )
+
+  const changePersona = useCallback((v: string | null) => {
+    setPersona(v)
+    setPage(1)
+  }, [setPersona])
 
   // ── Pagination ─────────────────────────────────────────────────────────────
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
@@ -327,6 +425,32 @@ export default function BlogFeedClient({
 
   return (
     <div>
+      {/* ── Persona bar (only for enriched feeds) ───────────────────────────── */}
+      {(hasPersonas || tag) && (
+        <div className="flex flex-wrap items-center gap-xs mb-md" role="group" aria-label={LABELS[lang].viewAs}>
+          {hasPersonas && (
+            <>
+              <span className={`text-label uppercase tracking-label font-semibold mr-xs ${onBrand ? 'text-fg-on-brand/60' : 'text-fg-muted'}`}>
+                {LABELS[lang].viewAs}
+              </span>
+              <TopicChip label={LABELS[lang].all} active={persona === null} onBrand={onBrand} onClick={() => changePersona(null)} />
+              {PERSONAS.map(p => (
+                <TopicChip
+                  key={p}
+                  label={LABELS[lang].personas[p]}
+                  active={persona === p}
+                  onBrand={onBrand}
+                  onClick={() => changePersona(persona === p ? null : p)}
+                />
+              ))}
+            </>
+          )}
+          {tag && (
+            <TopicChip label={`#${tag} ✕`} active onBrand={onBrand} onClick={() => { setTag(null); setPage(1) }} />
+          )}
+        </div>
+      )}
+
       {/* ── Controls bar ────────────────────────────────────────────────────── */}
       <div className={`flex flex-wrap items-center justify-between gap-sm pb-lg mb-lg border-b ${dividerClass}`}>
 
@@ -382,11 +506,11 @@ export default function BlogFeedClient({
 
       {/* ── Posts ───────────────────────────────────────────────────────────── */}
       {pagePosts.length === 0 ? (
-        <EmptyState onBrand={onBrand} filtered={activeTopic !== null} />
+        <EmptyState onBrand={onBrand} filtered={activeTopic !== null || persona !== null || tag !== null} />
       ) : view === 'grid' ? (
         <div className={gridClass}>
           {pagePosts.map(post => (
-            <BlogCard key={post._metadata.key} post={post} onBrand={onBrand} mounted={mounted} />
+            <BlogCard key={post._metadata.key} post={post} onBrand={onBrand} mounted={mounted} lang={lang} />
           ))}
         </div>
       ) : (

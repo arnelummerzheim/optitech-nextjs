@@ -20,7 +20,7 @@ Its primary job is **pre-sales enablement**: solution engineers re-skin and re-c
 
 ```bash
 yarn install
-yarn dev        # dev server on http://localhost:3000
+yarn dev        # dev server on http://localhost:3050
 ```
 
 Set the environment variables under **Optimizely CMS Setup** below first — the CMS-driven routes need at least `OPTIMIZELY_GRAPH_SINGLE_KEY` and `OPTIMIZELY_CMS_URL` to render content.
@@ -254,7 +254,7 @@ The write is best-effort: if the CMS write fails the webhook still returns `200`
 
 OptiAdmin is a lightweight, self-contained admin area for inspecting the content in your Optimizely CMS instance. It lives under [`app/opti-admin/`](app/opti-admin/) and reads live data through Optimizely Graph — it is read-only and does not write back to the CMS.
 
-Visit **`/opti-admin`** on any deployment (e.g. [http://localhost:3000/opti-admin](http://localhost:3000/opti-admin)) to reach it.
+Visit **`/opti-admin`** on any deployment (e.g. [http://localhost:3050/opti-admin](http://localhost:3050/opti-admin)) to reach it.
 
 ### Access & authentication
 

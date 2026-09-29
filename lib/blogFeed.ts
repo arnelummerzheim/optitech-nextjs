@@ -14,6 +14,11 @@ export type BlogFeedPost = {
   featuredImage?: { url: { default: string | null } }
   authorRef?:     { name: string } | null
   readTime?:      string
+  // Enrichment fields (e.g. written by Opal) — drive format badges, tag chips
+  // and the ?persona= / ?tag= filters in BlogFeedClient.
+  contentFormat?: string
+  tags?:          string[]
+  personas?:      string[]
 }
 
 export type BlogFeedResult = {
@@ -47,6 +52,9 @@ const BLOG_FEED_QUERY = `
         featuredImage { url { default } }
         authorRef { key }
         readTime
+        contentFormat
+        tags
+        personas
       }
     }
     OT_Author(limit: 30) {
@@ -183,6 +191,9 @@ export const getBlogFeedPosts = cache(async function getBlogFeedPosts(
         featuredImage: p.featuredImage ?? undefined,
         authorRef:     authorName ? { name: authorName } : null,
         readTime:      p.readTime      ?? undefined,
+        contentFormat: p.contentFormat ?? undefined,
+        tags:          Array.isArray(p.tags)     ? p.tags.filter(Boolean)     : [],
+        personas:      Array.isArray(p.personas) ? p.personas.filter(Boolean) : [],
       }
     })
 

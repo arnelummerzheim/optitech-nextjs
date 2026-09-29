@@ -60,6 +60,8 @@ import { OT_FeatureItemBlock }   from '@/cms/content-types/OT_FeatureItemBlock'
 import { OT_LogoItem }           from '@/cms/content-types/OT_LogoItem'
 import { OT_TrustRail }          from '@/cms/content-types/OT_TrustRail'
 import { BlankExperience }  from '@/cms/content-types/BlankExperience'
+import { PageSeoSettings }  from '@/cms/content-types/PageSeoSettings'
+import { PageAdminSettings } from '@/cms/content-types/PageAdminSettings'
 import { OT_ThemeManager } from '@/cms/content-types/OT_ThemeManager'
 import { OT_NavigationItem }    from '@/cms/content-types/OT_NavigationItem'
 import { OT_NavigationSubItem } from '@/cms/content-types/OT_NavigationSubItem'
@@ -246,6 +248,8 @@ initContentTypeRegistry([
   OT_LogoItem,
   OT_TrustRail,
   BlankExperience,
+  PageSeoSettings,
+  PageAdminSettings,
   OT_ThemeManager,
   OT_NavigationItem,
   OT_NavigationSubItem,

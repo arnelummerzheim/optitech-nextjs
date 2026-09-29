@@ -4,7 +4,9 @@ export const OT_LandingColumn = displayTemplate({
   key: 'OT_LandingColumn',
   displayName: 'Landing Column',
   nodeType: 'column',
-  isDefault: true,
+  // Not default: this CMS instance is shared with the opti-astro frontends,
+  // whose DefaultColumn template must stay the default. Pick this one explicitly.
+  isDefault: false,
   settings: {
     gridSpan: {
       displayName: 'Column width',

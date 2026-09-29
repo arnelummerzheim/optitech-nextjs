@@ -1,11 +1,23 @@
 import { contentType } from '@optimizely/cms-sdk'
+import { PageSeoSettings } from './PageSeoSettings'
+import { PageAdminSettings } from './PageAdminSettings'
 
 export const BlankExperience = contentType({
   key: 'BlankExperience',
   displayName: 'Blank Experience',
+  description: 'An experience without a predefined layout.',
   baseType: '_experience',
   mayContainTypes: ['*'], // All child content types allowed
   properties: {
+    // ── Pre-existing fields (shared with the opti-astro frontends) ────────────
+    // BlankExperience is shared across every frontend on this CMS instance.
+    // These four mirror the live definition exactly so a push never removes
+    // them (removing a property deletes its stored values on all experiences).
+    color:     { type: 'string', format: 'shortString', displayName: 'TestColor', sortOrder: 0 },
+    productId: { type: 'string', format: 'shortString', displayName: 'TestProduct', sortOrder: 0 },
+    BlankExperienceSeoSettings: { type: 'component', contentType: PageSeoSettings, displayName: 'SEO Settings', group: 'SeoSettings', sortOrder: 10 },
+    PageAdminSettings:          { type: 'component', contentType: PageAdminSettings, displayName: 'Page Admin Settings', group: 'AdminSettings', sortOrder: 10 },
+
     // ── SEO / Search & Discovery ──────────────────────────────────────────────
     // Identical field keys to OT_BlogPage so lib/metadata.ts has one code path.
     seoTitle: {

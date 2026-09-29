@@ -57,6 +57,76 @@ export const OT_BlogPage = contentType({
     },
     readTime: { type: 'string', isLocalized: true, maxLength: 20, displayName: 'Read Time (e.g. "8 min read")', group: 'OT_Content', sortOrder: 80 },
 
+    // ── Content enrichment ────────────────────────────────────────────────────
+    // Written by AI agents (e.g. Opal) or editors: format, tags, personas and
+    // related content. Not localized — one set of tags serves every language
+    // (except agentNote, which is written per language).
+    contentFormat: {
+      type: 'string',
+      format: 'selectOne',
+      displayName: 'Content Format',
+      group: 'OT_Content',
+      sortOrder: 90,
+      indexingType: 'queryable',
+      enum: [
+        { value: 'article',  displayName: 'Article' },
+        { value: 'video',    displayName: 'Video' },
+        { value: 'webinar',  displayName: 'Webinar' },
+        { value: 'research', displayName: 'Research' },
+      ],
+    },
+    tags: {
+      type: 'array',
+      items: { type: 'string', maxLength: 60 },
+      displayName: 'Tags',
+      description: 'Topic tags, e.g. sector, asset class and product type ("Defence", "Aktie", "Hebelprodukt"). Used for filtering and related-content matching.',
+      group: 'OT_Content',
+      sortOrder: 91,
+      indexingType: 'queryable',
+    },
+    personas: {
+      type: 'array',
+      items: {
+        type: 'string',
+        enum: [
+          { value: 'einsteiger', displayName: 'Einsteiger (Beginner)' },
+          { value: 'trader',     displayName: 'Trader' },
+          { value: 'anleger',    displayName: 'Anleger (Long-term investor)' },
+          { value: 'berater',    displayName: 'Berater (Advisor)' },
+        ],
+      },
+      displayName: 'Target Personas',
+      description: 'Audiences this content is relevant for. Drives persona filtering in the Blog Feed (?persona=).',
+      group: 'OT_Content',
+      sortOrder: 92,
+      indexingType: 'queryable',
+    },
+    relatedContent: {
+      type: 'array',
+      items: { type: 'contentReference', allowedTypes: ['_page'] },
+      displayName: 'Related Content',
+      description: 'Pages shown in the "Related" row at the end of the article — e.g. a webinar next to articles on the same topic.',
+      group: 'OT_Content',
+      sortOrder: 93,
+    },
+    enrichmentNote: {
+      type: 'string',
+      maxLength: 500,
+      displayName: 'Enrichment Note (legacy)',
+      description: 'Superseded by Agent Note (per language). Kept so existing content is not affected.',
+      group: 'OT_Content',
+      sortOrder: 94,
+    },
+    agentNote: {
+      type: 'string',
+      isLocalized: true,
+      maxLength: 1000,
+      displayName: 'Agent Note',
+      description: 'Rationale for the tags, personas and related content, in the language of this version (written by the enriching agent). Not shown on the page.',
+      group: 'OT_Content',
+      sortOrder: 95,
+    },
+
     // ── SEO / Search & Discovery ──────────────────────────────────────────────
     // Identical field keys to BlankExperience so lib/metadata.ts has one code path.
     seoTitle: {

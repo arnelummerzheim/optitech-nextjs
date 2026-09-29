@@ -23,6 +23,20 @@ const MOCK_CONTENT = {
   topic:       'engineering',
   authorRef:   MOCK_AUTHOR,
   readTime:    '8 min read',
+  // Enrichment (e.g. written by an Opal agent) — renders the tags / personas / related panel
+  contentFormat: 'research',
+  tags:        ['Platform', 'Performance', 'Architecture'],
+  personas:    ['berater', 'anleger'],
+  relatedContent: [
+    {
+      _metadata: { key: 'showcase-related-1', published: '2026-05-02T09:00:00Z', url: { default: '#' } },
+      headline:  'Webinar: Scaling Content Delivery Globally',
+      topic:     'events',
+      contentFormat: 'webinar',
+      readTime:  '45 min',
+      featuredImage: { url: { default: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80&fit=crop' } },
+    },
+  ],
   featuredImage: { url: { default: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1200&q=80&fit=crop' } },
   body: {
     html: `

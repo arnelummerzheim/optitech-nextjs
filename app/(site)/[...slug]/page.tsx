@@ -11,7 +11,7 @@ import {
   getSiteSettings,
   setRequestContext,
 } from '@/lib/optimizely'
-import { getBlogPage, getLatestBlogPosts, getAuthorName, fetchAuthorByKey } from '@/lib/blog'
+import { getBlogPage, getLatestBlogPosts, getAuthorName, fetchAuthorByKey, resolveRelatedContent } from '@/lib/blog'
 import { getCampaignPage, getCampaignPageMeta, mapCampaignPageRaw } from '@/lib/campaign'
 import { getEventPage } from '@/lib/events'
 import { getTopicHubPage } from '@/lib/topicHub'
@@ -302,8 +302,11 @@ async function CmsPage({ params, searchParams }: Props) {
       // (getBlogPage already resolves it for published pages).
       if (dm.isEnabled && blogContent) {
         const authorKey = (blogContent.authorRef as any)?.key as string | undefined
-        const resolvedAuthor = authorKey ? await fetchAuthorByKey(authorKey) : null
-        blogContent = { ...blogContent, authorRef: resolvedAuthor } as typeof blogContent
+        const [resolvedAuthor, relatedContent] = await Promise.all([
+          authorKey ? fetchAuthorByKey(authorKey) : Promise.resolve(null),
+          resolveRelatedContent((blogContent as { relatedContent?: unknown }).relatedContent, locale),
+        ])
+        blogContent = { ...blogContent, authorRef: resolvedAuthor, relatedContent } as typeof blogContent
       }
 
       const latestPosts = await getLatestBlogPosts(contentKey, locale, baseUrl)

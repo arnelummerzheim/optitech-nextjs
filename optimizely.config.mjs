@@ -11,6 +11,13 @@ export default {
     // 'OptiFormsContainerData'" because the backing type is never pushed.
     '!cms/content-types/OptiForms*.ts',
     '!cms/display-templates/OptiForms*.ts',
+    // Shared types owned by the opti-astro frontends on this instance. Mirrored
+    // locally only so BlankExperience can reference them — never push.
+    '!cms/content-types/PageSeoSettings.ts',
+    '!cms/content-types/PageAdminSettings.ts',
+    // Built-in image type, registered for runtime rendering only. Pushing it
+    // would reset its mediaFileExtensions and drop AltText on the shared instance.
+    '!cms/content-types/ImageMedia.ts',
   ],
   propertyGroups: [
     { key: 'OT_Content',      displayName: 'Content',          sortOrder: 100 },

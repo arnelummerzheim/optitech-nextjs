@@ -14,7 +14,7 @@ The docs are organized as:
 ## Commands
 
 ```bash
-yarn dev        # Start dev server on localhost:3000
+yarn dev        # Start dev server on localhost:3050
 yarn build      # Production build
 yarn start      # Run production build
 yarn lint       # ESLint (eslint-config-next core-web-vitals + TypeScript rules)

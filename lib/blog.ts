@@ -16,6 +16,7 @@ export type BlogPageContent = {
   _metadata: {
     key: string
     published: string
+    locale?: string
     url: { default: string | null; hierarchical?: string | null }
   }
   enableExternalPreview?: boolean
@@ -29,6 +30,12 @@ export type BlogPageContent = {
   /** Resolved author reference — replaces inline author/authorRole/authorPhoto fields */
   authorRef?:    AuthorData | null
   readTime?:     string
+  // ── Content enrichment (e.g. written by Opal) ─────────────────────────────
+  contentFormat?:  string | null
+  tags?:           string[] | null
+  personas?:       string[] | null
+  /** Resolved related pages (see resolveRelatedContent) */
+  relatedContent?: BlogPostSummary[] | null
   // ── SEO / Search & Discovery ──────────────────────────────────────────────
   seoTitle?:         string | null
   seoDescription?:   string | null
@@ -47,6 +54,7 @@ export type BlogPostSummary = {
   featuredImage?: { url: { default: string | null } }
   authorRef?:    Pick<AuthorData, 'name'> | null
   readTime?:   string
+  contentFormat?: string | null
 }
 
 // ─── GraphQL queries ────────────────────────────────────────────────────────────
@@ -68,6 +76,10 @@ const BLOG_PAGE_QUERY = `
         body { html }
         authorRef { key }
         readTime
+        contentFormat
+        tags
+        personas
+        relatedContent { key }
         seoTitle
         seoDescription
         canonicalUrl { default }
@@ -76,6 +88,25 @@ const BLOG_PAGE_QUERY = `
         schemaType
         noIndex
         customSchemaJson
+      }
+    }
+  }
+`
+
+/** Related pages are resolved by key — contentReference arrays only carry keys. */
+const RELATED_QUERY = `
+  query GetRelatedPages($keys: [String], $locale: String) {
+    OT_BlogPage(
+      where: { _metadata: { key: { in: $keys }, locale: { eq: $locale }, status: { eq: "Published" } } }
+      limit: 12
+    ) {
+      items {
+        _metadata { key published url { default } }
+        headline
+        topic
+        contentFormat
+        featuredImage { url { default } }
+        readTime
       }
     }
   }
@@ -211,6 +242,30 @@ export async function getAuthorName(key: string): Promise<string | null> {
   }
 }
 
+/**
+ * Resolves relatedContent references (keys) into card-ready summaries, in the
+ * editor's order. Falls back to English when a related page has no translation.
+ */
+export async function resolveRelatedContent(refs: unknown, locale = 'en'): Promise<BlogPostSummary[]> {
+  const keys = Array.isArray(refs)
+    ? refs.map(r => (r as { key?: string } | null)?.key).filter((k): k is string => !!k)
+    : []
+  if (!keys.length) return []
+  try {
+    const fetchFor = async (loc: string) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ((await getClient().request(RELATED_QUERY, { keys, locale: loc })) as any)?.OT_BlogPage?.items ?? []
+    const byKey = new Map<string, BlogPostSummary>()
+    for (const item of await fetchFor(locale)) byKey.set(item._metadata.key, item)
+    if (locale !== 'en' && byKey.size < keys.length) {
+      for (const item of await fetchFor('en')) if (!byKey.has(item._metadata.key)) byKey.set(item._metadata.key, item)
+    }
+    return keys.map(k => byKey.get(k)).filter((p): p is BlogPostSummary => !!p)
+  } catch {
+    return []
+  }
+}
+
 export async function getBlogPage(key: string, locale = 'en'): Promise<BlogPageContent | null> {
   try {
     const data = await getClient().request(BLOG_PAGE_QUERY, { key, locale })
@@ -230,9 +285,12 @@ export async function getBlogPage(key: string, locale = 'en'): Promise<BlogPageC
     // authorRef is a ContentReference — item resolver returns "Data" for
     // _component types. Fetch author separately using the reference key.
     const authorKey = item.authorRef?.key as string | undefined
-    const authorRef = authorKey ? await fetchAuthorByKey(authorKey) : null
+    const [authorRef, relatedContent] = await Promise.all([
+      authorKey ? fetchAuthorByKey(authorKey) : Promise.resolve(null),
+      resolveRelatedContent(item.relatedContent, locale),
+    ])
 
-    return { ...item, authorRef }
+    return { ...item, authorRef, relatedContent }
   } catch {
     return null
   }

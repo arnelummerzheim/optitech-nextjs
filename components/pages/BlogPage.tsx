@@ -135,6 +135,131 @@ function BlogCard({ post }: { post: BlogPostSummary }) {
 
 type PreviewAttrs = (field: string) => Record<string, unknown>
 
+// ─── EnrichmentPanel ──────────────────────────────────────────────────────────
+// Format, tags, target personas and related content — typically written by an
+// AI agent (e.g. Opal). Renders nothing when a post carries no enrichment.
+
+const ENRICHMENT_LABELS = {
+  en: {
+    tags: 'Topics', personas: 'Relevant for', related: 'Related content',
+    personaNames: { einsteiger: 'Beginners', trader: 'Traders', anleger: 'Investors', berater: 'Advisors' } as Record<string, string>,
+    formats: { video: 'Video', webinar: 'Webinar', research: 'Research', article: 'Article' } as Record<string, string>,
+  },
+  de: {
+    tags: 'Themen', personas: 'Relevant für', related: 'Passend zum Thema',
+    personaNames: { einsteiger: 'Einsteiger', trader: 'Trader', anleger: 'Anleger', berater: 'Berater' } as Record<string, string>,
+    formats: { video: 'Video', webinar: 'Webinar', research: 'Research', article: 'Artikel' } as Record<string, string>,
+  },
+}
+
+// ─── RegulatoryNotice ─────────────────────────────────────────────────────────
+// Compliance notices derived from the enrichment tags (wording per the BaFin
+// compliance rules used by the enriching agents). Only rendered for enriched
+// posts; leverage-specific warnings switch on when a leverage tag is present.
+
+const LEVER_TAGS    = ['hebelprodukt', 'knock-out', 'optionsschein', 'turbo']
+const CERT_TAGS     = [...LEVER_TAGS, 'zertifikat']
+
+const REGULATORY = {
+  de: {
+    title: 'Rechtliche Hinweise',
+    general: 'Investitionen in Wertpapiere sind mit Risiken verbunden. Der Wert Ihrer Investition kann steigen oder fallen. Im schlimmsten Fall kann es zu einem Totalverlust kommen.',
+    lever: 'Hebelprodukte sind komplexe Finanzinstrumente. Sie beinhalten das Risiko, die gesamte investierte Summe zu verlieren. Sie sind nicht für alle Anleger geeignet. Bei Erreichen der Knock-Out-Schwelle verfällt das Produkt wertlos.',
+    turbo: 'Im Durchschnitt erleiden 7 von 10 Kleinanlegern Verluste beim Handel mit Turbo-Zertifikaten. Turbo-Zertifikate sind hoch risikoreiche Produkte und nicht für langfristige Anlagestrategien geeignet.',
+    issuer: 'Als Schuldverschreibung des Emittenten unterliegen diese Produkte dem Emittentenrisiko. Bei Insolvenz des Emittenten kann es zu einem Totalverlust kommen. Bevor Sie eine Anlageentscheidung treffen, lesen Sie bitte das Basisinformationsblatt (KID), das auf der Produktseite verfügbar ist.',
+    advice: 'Dies stellt keine Anlageberatung oder Anlageempfehlung dar. Vergangene Wertentwicklungen sind kein verlässlicher Indikator für zukünftige Ergebnisse.',
+    reach: 'Diese Informationen richten sich ausschließlich an Personen in Deutschland, Österreich und Luxemburg, nicht an US-Personen gemäß der Definition der US-amerikanischen Wertpapiergesetze.',
+  },
+  en: {
+    title: 'Legal notices',
+    general: 'Investing in securities involves risk. The value of your investment can rise or fall. In the worst case, you can lose all of it.',
+    lever: 'Leverage products are complex financial instruments. They carry the risk of losing the entire amount invested and are not suitable for all investors. When the knock-out barrier is reached, the product expires worthless.',
+    turbo: 'On average, 7 out of 10 retail investors lose money when trading turbo certificates. Turbo certificates are high-risk products and not suitable for long-term investment strategies.',
+    issuer: 'As debt instruments of the issuer, these products are subject to issuer risk. If the issuer becomes insolvent, a total loss is possible. Before investing, please read the key information document (KID) on the product page.',
+    advice: 'This is not investment advice or a recommendation. Past performance is not a reliable indicator of future results.',
+    reach: 'This information is directed exclusively at persons in Germany, Austria and Luxembourg, and not at US persons as defined by US securities laws.',
+  },
+}
+
+function RegulatoryNotice({ locale, tags }: { locale?: string; tags: string[] }) {
+  const t     = REGULATORY[locale?.toLowerCase().startsWith('de') ? 'de' : 'en']
+  const lower = tags.map(x => x.toLowerCase())
+  const lever = lower.some(x => LEVER_TAGS.includes(x))
+  const turbo = lower.some(x => x === 'knock-out' || x === 'turbo')
+  const cert  = lower.some(x => CERT_TAGS.includes(x))
+  const lines = [t.general, lever && t.lever, turbo && t.turbo, cert && t.issuer, t.advice, t.reach].filter(Boolean) as string[]
+  return (
+    <aside className="mt-sm rounded-ot-surface border border-fg/12 bg-surface px-md py-md" aria-label={t.title}>
+      <p className="text-label uppercase tracking-label font-semibold text-fg-muted mb-xs">{t.title}</p>
+      <ul className="flex flex-col gap-xs text-[13px] leading-body text-fg-muted list-none m-0 p-0">
+        {lines.map(line => <li key={line}>{line}</li>)}
+      </ul>
+    </aside>
+  )
+}
+
+function EnrichmentPanel({
+  locale, contentFormat, tags, personas, related, pa,
+}: {
+  locale?: string
+  contentFormat?: string | null
+  tags?: string[] | null
+  personas?: string[] | null
+  related?: BlogPostSummary[] | null
+  pa?: PreviewAttrs
+}) {
+  const t = ENRICHMENT_LABELS[locale?.toLowerCase().startsWith('de') ? 'de' : 'en']
+  // Preview content may carry unresolved references — only render real summaries.
+  const relatedPosts = (related ?? []).filter(r => r && typeof r.headline === 'string')
+  const hasMeta = !!(tags?.length || personas?.length || (contentFormat && contentFormat !== 'article'))
+  if (!hasMeta && !relatedPosts.length) return null
+
+  const chip = 'rounded-ot-control border border-fg/12 px-sm py-[5px] text-label font-medium text-fg'
+
+  return (
+    <>
+      {hasMeta && (
+        <section className="bg-canvas pb-xl">
+          <div className="mx-auto max-w-(--ot-measure) px-md flex flex-col gap-md border-t border-fg/8 pt-lg">
+            {contentFormat && contentFormat !== 'article' && (
+              <p className="text-label uppercase tracking-label font-semibold text-brand" {...pa?.('contentFormat')}>
+                {t.formats[contentFormat] ?? contentFormat}
+              </p>
+            )}
+            {!!tags?.length && (
+              <div className="flex flex-wrap items-center gap-xs" {...pa?.('tags')}>
+                <span className="text-label uppercase tracking-label text-fg-muted mr-xs">{t.tags}</span>
+                {tags.map(tag => <span key={tag} className={chip}>{tag}</span>)}
+              </div>
+            )}
+            {!!personas?.length && (
+              <div className="flex flex-wrap items-center gap-xs" {...pa?.('personas')}>
+                <span className="text-label uppercase tracking-label text-fg-muted mr-xs">{t.personas}</span>
+                {personas.map(p => (
+                  <span key={p} className="rounded-ot-control bg-brand/10 px-sm py-[5px] text-label font-semibold text-brand">
+                    {t.personaNames[p] ?? p}
+                  </span>
+                ))}
+              </div>
+            )}
+            {!!tags?.length && <RegulatoryNotice locale={locale} tags={tags} />}
+          </div>
+        </section>
+      )}
+      {relatedPosts.length > 0 && (
+        <section className="bg-canvas pb-2xl" {...pa?.('relatedContent')}>
+          <div className="mx-auto max-w-5xl px-md">
+            <p className="text-label uppercase tracking-label text-fg-muted mb-lg">{t.related}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-lg">
+              {relatedPosts.map(post => <BlogCard key={post._metadata.key} post={post} />)}
+            </div>
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
 type HeaderProps = {
   headline:        string
   subHeadline?:    string
@@ -549,6 +674,16 @@ export default function BlogPage({ content, latestPosts, pa }: Props) {
           dangerouslySetInnerHTML={{ __html: sanitizeCmsHtml(body?.html) }}
         />
       </section>
+
+      {/* ── Enrichment: format, tags, personas, related ─────────────────── */}
+      <EnrichmentPanel
+        locale={content._metadata?.locale}
+        contentFormat={content.contentFormat}
+        tags={content.tags}
+        personas={content.personas}
+        related={content.relatedContent}
+        pa={pa}
+      />
 
       {/* ── Author bio ───────────────────────────────────────────────────── */}
       {authorRef?.name && (

@@ -4,7 +4,9 @@ export const OT_LandingRow = displayTemplate({
   key: 'OT_LandingRow',
   displayName: 'Landing Row',
   nodeType: 'row',
-  isDefault: true,
+  // Not default: this CMS instance is shared with the opti-astro frontends,
+  // whose DefaultRow template must stay the default. Pick this one explicitly.
+  isDefault: false,
   settings: {
     showAsRowFrom: {
       displayName: 'Stack columns until',
