@@ -5,7 +5,7 @@ What happens when the Site Accelerator content model (written for CMS SaaS) is p
 
 | | |
 |---|---|
-| Tested | 2026-12-01, local Docker CMS (`optitech-cms13`) |
+| Tested | 2026-12-01, local Docker CMS (`optitech-cms13`) publishing to Integration's Graph |
 | CMS | EPiServer.CMS **13.5.1**, .NET 10, empty template + `BlankSection` (C#) |
 | SDK / CLI | `@optimizely/cms-sdk` / `@optimizely/cms-cli` **3.1.0** |
 | Result | **0 rejections**: 5 property groups, 69 content types, 41 display templates |
@@ -35,7 +35,7 @@ With `OPTIMIZELY_CMS_PLATFORM=paas`, `scripts/cms-push.mjs` lets the CLI build t
 |---|---|---|---|
 | `BlankExperience` (`_experience`, SEO/admin props, `FxFlagKey`, `mayContainTypes: ['*']`) | `BlankExperience.ts` | Not built in on CMS 13. Created by the push with all properties and `mayContainTypes` | keep, no C# shell needed |
 | `BlankSection` | C# in `optitech-cms13` | Built-in key the SDK maps (`cms/registry.ts`) | keep (C#) |
-| `ImageMedia` (`_image`) | `ImageMedia.ts` | Not built in on CMS 13. Content type created by the push | keep. Upload over REST: see *REST access rights* below |
+| `ImageMedia` (`_image`) | `ImageMedia.ts` | Not built in on CMS 13. Content type created by the push. Upload over REST works (multipart `POST /_cms/v1/content`), creates a **draft**; after publish it serves from `/globalassets/<name>` byte-identical and appears in Graph as `ImageMedia` | keep |
 | `allowedTypes: ['_image']` / `['_video']` | 22 types | Accepted and stored | keep. There's no `_video` media type yet (see follow-ups) |
 | `OptiFormsContainerData` reference | `OT_CampaignLandingPage.formRef` | **Rejected**: "dependency on 'OptiFormsContainerData' that could not be resolved". OptiForms is the SaaS Forms product, which isn't installed on CMS 13 | **adapt**: property dropped on PaaS |
 | OptiForms types / templates | `OptiForms*.ts` | Not pushed (same exclusion as on SaaS) | keep excluded |
@@ -54,8 +54,13 @@ With `OPTIMIZELY_CMS_PLATFORM=paas`, `scripts/cms-push.mjs` lets the CLI build t
 - **REST access rights.** A `/_cms/v1` token carries only `sub`/`name` = client ID and scope `api:admin`, with **no roles**.
   Content-model calls (manifest, content types) work. **Content writes** (create, upload, publish) return
   `403 Required access is 'create'` until the client ID is given access rights in the CMS:
-  **Admin → Set Access Rights → user `<client id>`: Read, Create, Change, Publish** on the root (or on the
-  folders it should write to). The CMS has no config setting for this. Do it once per environment.
+  **Settings → Access Rights → Set Access Rights → Root → Add User/Group → (under *API KEYS*) `<client id>`:
+  Read, Create, Change, Delete, Publish**, tick *Apply settings for all subitems*, save (or grant it only on the folders it
+  should write to). The CMS has no config setting for this. Do it once per environment.
+- **Uploads and creates start as drafts.** Publish with `POST /_cms/v1/content/<key>/versions/<version>:publish`
+  (`opt cms saas content publish <key> <version>`).
+- **Media URLs in Graph are relative** (`_metadata.url.default = /globalassets/...`, `url.base = null`) until a CMS
+  Application with a host exists. The frontend has to prefix the CMS host for images.
 - **Content create body:** CMS 13 rejects a top-level `displayName` (`does not exist on type 'NewContent'`). Use
   `{"contentType": "...", "container": "<key>", "initialVersion": {"displayName": "..."}}`.
 - **Token endpoint:** `/_cms/v1/oauth/token` accepts a JSON body (what `cms-push.mjs` sends) or form data with Basic auth.
