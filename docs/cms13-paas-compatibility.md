@@ -68,6 +68,32 @@ With `OPTIMIZELY_CMS_PLATFORM=paas`, `scripts/cms-push.mjs` lets the CLI build t
   only with `--include-readonly`.
 - **CLI 3.1 dry run** still calls the server, so it also needs `NODE_EXTRA_CA_CERTS` against the local Docker CMS.
 
+## Site setup on a fresh CMS 13 instance (Phase 4 findings)
+
+- **Application + host language.** Create an Application for the frontend host (REST `applications`, same shape as
+  SaaS: `hosts[{authority, type: primary, preferredUrlScheme}]`, `entryPoint: cms://content/<start page>`,
+  `previewUrlFormats.any = {host}/preview?key={key}&ver={version}&loc={locale}&ctx={context}`). **Also set
+  `locale: "en"` on the host.** Without it CMS 13 prefixes every URL with the language (`/en/`), and the frontend's
+  path lookup for `/` (and every page) misses. Republish existing pages afterwards so Graph gets the new URLs.
+- **Editor access rights.** A fresh database only grants *Everyone: Read* on Root, so Opti ID editors can open Visual
+  Builder but can't save or publish (403 on the version store). Grant `CmsAdmins` (all rights) and `CmsEditors` (Read,
+  Create, Change, Delete, Publish) on Root, apply to subitems.
+- **REST value shapes** (`initialVersion.properties`, also `composition` component properties):
+  plain values `{"value": "..."}`; rich text `{"value": {"html": "<p>…</p>"}}`; link
+  `{"value": {"url": "cms://content/<key>?loc=en", "text": "…"}}`; content reference `{"value": "cms://content/<key>"}`;
+  array of inline components `{"value": [{"properties": {…}}]}`. A bare value is rejected (`InvalidModel`).
+- **New versions don't copy content.** `POST /content/<key>/versions` with only `displayName`/`locale` creates an
+  *empty* version (an experience loses its composition). Send the full `properties`/`composition`.
+- **Graph URLs.** Pages: `url.default` = path, `url.base` = the Application host. Media: relative `/globalassets/…`,
+  `url.base = null` (handled by the frontend's media proxy). Media items have `locale: ""`.
+- **Visual Builder preview** (local, `localhost:3050`): page renders in the iframe with theme, nav and footer, edits show
+  live (content-saved events), images load through the media proxy, no CSP / frame-ancestors errors.
+- **Open: on-page highlights.** Hovering/clicking a field in the preview doesn't highlight or select it. The preview has
+  `data-epi-edit` + `data-epi-block-id` on every field/element and `communicationinjector.js` is loaded; CMS 13.5's
+  injector reads `data-epi-edit` **and** `data-epi-property-name`, so the attribute name isn't the cause (paas2's
+  `data-epi-property-name` fix targeted an older build). The editor creates no overlay items. Editing via the outline
+  panel works.
+
 ## Follow-ups
 
 - **Video media:** no content type with base type `_video` exists, so editors can't upload videos into the three
