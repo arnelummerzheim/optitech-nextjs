@@ -1,0 +1,16 @@
+# Frontend Hosting package (opt dxp ship --type=head). gitignore syntax, on top of the
+# built-in exclusions (.git, node_modules, dist/, build/, coverage/, *.log, .env, .env.*).
+# Frontend Hosting runs `yarn install` + `yarn build` itself, so ship source only.
+.next/
+.yarn/cache/
+.yarn/install-state.gz
+tsconfig.tsbuildinfo
+*.pem
+certificates/
+# Local tooling, not needed to build or run the app
+.claude/
+.agents/
+.codegraph/
+.impeccable/
+.vscode/
+.mcp.json
