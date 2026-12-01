@@ -7,6 +7,7 @@ import { resolveCornerStyle, resolvePrimaryFont, resolveMotionScale, resolveNavb
 import type { Locale } from '@/lib/i18n/config'
 import { getLocale as getNextIntlLocale } from 'next-intl/server'
 import { setRequestHost } from '@/lib/resolveCmsUrl'
+import { cmsPlatform } from '@/lib/cmsPlatform'
 
 // setContext is called per-request to tell the SDK the active locale.
 // Import lazily to avoid pulling in React server-only code at module init.
@@ -20,7 +21,14 @@ function ensureInitialized() {
   if (!key) throw new Error('OPTIMIZELY_GRAPH_SINGLE_KEY is not set')
   // SDK v3 selects Rich Text as `json` only by default; several adapters still
   // read `.html` (ImageBlock, VideoBlock, DisclosureBlock, PractitionerProfile).
-  config({ apiKey: key, fragment: { richTextFormat: 'both' } })
+  // platform: 'paas' for CMS 13 PaaS (OPTIMIZELY_CMS_PLATFORM), 'saas' otherwise.
+  // graphUrl: Frontend Hosting injects OPTIMIZELY_GRAPH_GATEWAY; unset = SDK default gateway.
+  config({
+    apiKey: key,
+    platform: cmsPlatform(),
+    ...(process.env.OPTIMIZELY_GRAPH_GATEWAY ? { graphUrl: process.env.OPTIMIZELY_GRAPH_GATEWAY } : {}),
+    fragment: { richTextFormat: 'both' },
+  })
   initialized = true
 }
 

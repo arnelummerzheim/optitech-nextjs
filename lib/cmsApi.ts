@@ -1,4 +1,4 @@
-// ─── Optimizely SaaS CMS Management API client ──────────────────────────────
+// ─── Optimizely CMS Management API client (SaaS and CMS 13 PaaS) ────────────
 //
 // Runtime (non-CLI) access to the CMS Content Management API, used by the CMP
 // publish webhook to create/update an OT_BlogPage draft. Auth + endpoints were
@@ -14,9 +14,15 @@
 // are 32-hex GUIDs). First publish creates the item; re-publish adds a fresh
 // draft version to the same key — same page/URL, updated content.
 
-const GATEWAY = (process.env.OPTIMIZELY_CMS_API_URL || 'https://api.cms.optimizely.com').replace(/\/$/, '')
-const TOKEN_URL = `${GATEWAY}/oauth/token`
-const API = `${GATEWAY}/v1`
+import { isPaas } from '@/lib/cmsPlatform'
+
+// SaaS:  {gateway}/oauth/token and {gateway}/v1 (gateway = https://api.cms.optimizely.com)
+// PaaS:  {cms}/_cms/v1/oauth/token and {cms}/_cms/v1 (CMS 13: the API lives on the CMS site itself)
+const GATEWAY = (process.env.OPTIMIZELY_CMS_API_URL || (isPaas() ? process.env.OPTIMIZELY_CMS_URL : '') || 'https://api.cms.optimizely.com')
+  .replace(/\/+$/, '')
+  .replace(/\/_cms\/v1$/, '')
+const API = isPaas() ? `${GATEWAY}/_cms/v1` : `${GATEWAY}/v1`
+const TOKEN_URL = `${isPaas() ? API : GATEWAY}/oauth/token`
 
 let cachedToken: { token: string; expiresAt: number } | null = null
 
