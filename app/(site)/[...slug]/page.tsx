@@ -44,6 +44,7 @@ import { getCommerceSettings, currencyForLocale, getMarketCookie } from '@/lib/c
 import { matchPdpPath, resolvePdp, previewProductFor } from '@/lib/commerce/pdp'
 import ProductDetailPage from '@/components/pages/ProductDetailPage'
 import { resolveCmsUrl } from '@/lib/resolveCmsUrl'
+import { communicationInjectorUrl } from '@/lib/cmsPlatform'
 
 export const revalidate = 60
 
@@ -434,7 +435,7 @@ async function CmsPage({ params, searchParams }: Props) {
           <>
             <JsonLd data={blogJsonLd} />
             {dm.isEnabled && cmsUrl && (
-              <Script src={`${cmsUrl}/util/javascript/communicationinjector.js`} />
+              <Script src={communicationInjectorUrl(cmsUrl)} />
             )}
             {dm.isEnabled && <NextPreviewComponent />}
 
@@ -484,7 +485,7 @@ async function CmsPage({ params, searchParams }: Props) {
         <>
           <JsonLd data={campaignJsonLd} />
           {dm.isEnabled && cmsUrl && (
-            <Script src={`${cmsUrl}/util/javascript/communicationinjector.js`} />
+            <Script src={communicationInjectorUrl(cmsUrl)} />
           )}
           {dm.isEnabled && <NextPreviewComponent />}
 
@@ -520,7 +521,7 @@ async function CmsPage({ params, searchParams }: Props) {
           <>
             <JsonLd data={eventJsonLd} />
             {dm.isEnabled && cmsUrl && (
-              <Script src={`${cmsUrl}/util/javascript/communicationinjector.js`} />
+              <Script src={communicationInjectorUrl(cmsUrl)} />
             )}
             {dm.isEnabled && <NextPreviewComponent />}
             {renderPreviewChrome(eventContent, { headline: eventContent.title })}
@@ -541,7 +542,7 @@ async function CmsPage({ params, searchParams }: Props) {
         return (
           <>
             {dm.isEnabled && cmsUrl && (
-              <Script src={`${cmsUrl}/util/javascript/communicationinjector.js`} />
+              <Script src={communicationInjectorUrl(cmsUrl)} />
             )}
             {dm.isEnabled && <NextPreviewComponent />}
             {renderPreviewChrome(hubContent, { headline: hubContent.headerName ?? hubContent.seoTitle })}
@@ -613,7 +614,7 @@ async function CmsPage({ params, searchParams }: Props) {
       <>
         <JsonLd data={landingJsonLd} />
         {dm.isEnabled && cmsUrl && (
-          <Script src={`${cmsUrl}/util/javascript/communicationinjector.js`} />
+          <Script src={communicationInjectorUrl(cmsUrl)} />
         )}
         {dm.isEnabled && <NextPreviewComponent />}
         {renderPreviewChrome(exp, { headline: exp.seoTitle ?? null })}
@@ -663,7 +664,7 @@ async function CmsPage({ params, searchParams }: Props) {
       <>
         <JsonLd data={practitionerJsonLd} />
         {dm.isEnabled && cmsUrl && (
-          <Script src={`${cmsUrl}/util/javascript/communicationinjector.js`} />
+          <Script src={communicationInjectorUrl(cmsUrl)} />
         )}
         {dm.isEnabled && <NextPreviewComponent />}
         {renderPreviewChrome(exp, {
@@ -691,7 +692,7 @@ async function CmsPage({ params, searchParams }: Props) {
     return (
       <>
         {dm.isEnabled && cmsUrl && (
-          <Script src={`${cmsUrl}/util/javascript/communicationinjector.js`} />
+          <Script src={communicationInjectorUrl(cmsUrl)} />
         )}
         {dm.isEnabled && <NextPreviewComponent />}
         {renderPreviewChrome(exp, { headline: exp.seoTitle ?? product?.name ?? exp._metadata?.displayName })}
@@ -727,7 +728,7 @@ async function CmsPage({ params, searchParams }: Props) {
     <>
       <JsonLd data={expJsonLd} />
       {dm.isEnabled && cmsUrl && (
-        <Script src={`${cmsUrl}/util/javascript/communicationinjector.js`} />
+        <Script src={communicationInjectorUrl(cmsUrl)} />
       )}
       {dm.isEnabled && <NextPreviewComponent />}
       {renderPreviewChrome(exp, { headline: exp.seoTitle ?? exp._metadata?.displayName })}

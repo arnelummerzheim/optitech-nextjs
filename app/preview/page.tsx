@@ -21,6 +21,7 @@ import { redirect } from 'next/navigation'
 import { ExternalPreviewLinkPanel } from '@/components/preview/ExternalPreviewLinkPanel'
 import { ReviewCommentsStrip } from '@/components/preview/ReviewCommentsStrip'
 import { buildExternalPreviewUrl, contentPathname, toPathname } from '@/lib/external-preview'
+import { communicationInjectorUrl } from '@/lib/cmsPlatform'
 
 export const dynamic  = 'force-dynamic'
 export const revalidate = 0
@@ -290,7 +291,7 @@ async function PreviewPage({ searchParams }: Props) {
     <>
       {cmsUrl && (
         <Script
-          src={`${cmsUrl}/util/javascript/communicationinjector.js`}
+          src={communicationInjectorUrl(cmsUrl)}
           strategy="afterInteractive"
           id="optimizely-communication-injector"
         />

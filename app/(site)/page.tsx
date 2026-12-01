@@ -6,6 +6,7 @@ import { NextPreviewComponent } from '@optimizely/cms-sdk/react/nextjs'
 import { CompositionRenderer } from '@/lib/CompositionRenderer'
 import Script from 'next/script'
 import CmsPage from './[...slug]/page'
+import { communicationInjectorUrl } from '@/lib/cmsPlatform'
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -40,7 +41,7 @@ async function HomePage({ searchParams }: Props) {
   return (
     <>
       {dm.isEnabled && cmsUrl && (
-        <Script src={`${cmsUrl}/util/javascript/communicationinjector.js`} />
+        <Script src={communicationInjectorUrl(cmsUrl)} />
       )}
       {dm.isEnabled && <NextPreviewComponent />}
       <CompositionRenderer nodes={exp.composition.nodes} />
