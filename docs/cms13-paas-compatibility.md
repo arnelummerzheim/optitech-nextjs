@@ -1,0 +1,72 @@
+# CMS 13 PaaS compatibility (content model push)
+
+What happens when the Site Accelerator content model (written for CMS SaaS) is pushed to a
+**CMS 13 PaaS** instance with `yarn cms:push` over `/_cms/v1`.
+
+| | |
+|---|---|
+| Tested | 2026-12-01, local Docker CMS (`optitech-cms13`) |
+| CMS | EPiServer.CMS **13.5.1**, .NET 10, empty template + `BlankSection` (C#) |
+| SDK / CLI | `@optimizely/cms-sdk` / `@optimizely/cms-cli` **3.1.0** |
+| Result | **0 rejections**: 5 property groups, 69 content types, 41 display templates |
+| Round trip | Exported model matches the pushed manifest **attribute for attribute** (no silent drops) |
+| SaaS | SaaS manifest unchanged (byte-identical to the pre-adaptation PaaS manifest; no adaptations run) |
+
+## How to run
+
+```bash
+# .env.paas-local (gitignored): OPTIMIZELY_CMS_PLATFORM=paas, OPTIMIZELY_CMS_API_URL=https://<cms>,
+#                               OPTIMIZELY_CMS_CLIENT_ID / _SECRET
+# Local Docker CMS only: trust its dev certificate (optitech-cms13/scripts/export-devcert.sh)
+export NODE_EXTRA_CA_CERTS=../optitech-cms13/.cache/devcert.pem
+CMS_ENV_FILE=.env.paas-local yarn cms:push:dry         # shows the PaaS adaptations, sends nothing
+CMS_ENV_FILE=.env.paas-local yarn cms:push:bootstrap   # first push to a fresh instance
+CMS_ENV_FILE=.env.paas-local yarn cms:push             # every push after that
+```
+
+With `OPTIMIZELY_CMS_PLATFORM=paas`, `scripts/cms-push.mjs` lets the CLI build the manifest, runs it through
+`scripts/cms-paas-adapt.mjs`, then uploads it itself. Without that variable (SaaS) the script behaves exactly as before.
+
+## Matrix
+
+**Decision** is *keep* (works as is), *adapt* (changed for PaaS only, in `cms-paas-adapt.mjs`), *drop* or *replace*.
+
+| Area | Where | Result on CMS 13.5 | Decision |
+|---|---|---|---|
+| `BlankExperience` (`_experience`, SEO/admin props, `FxFlagKey`, `mayContainTypes: ['*']`) | `BlankExperience.ts` | Not built in on CMS 13. Created by the push with all properties and `mayContainTypes` | keep, no C# shell needed |
+| `BlankSection` | C# in `optitech-cms13` | Built-in key the SDK maps (`cms/registry.ts`) | keep (C#) |
+| `ImageMedia` (`_image`) | `ImageMedia.ts` | Not built in on CMS 13. Content type created by the push | keep. Upload over REST: see *REST access rights* below |
+| `allowedTypes: ['_image']` / `['_video']` | 22 types | Accepted and stored | keep. There's no `_video` media type yet (see follow-ups) |
+| `OptiFormsContainerData` reference | `OT_CampaignLandingPage.formRef` | **Rejected**: "dependency on 'OptiFormsContainerData' that could not be resolved". OptiForms is the SaaS Forms product, which isn't installed on CMS 13 | **adapt**: property dropped on PaaS |
+| OptiForms types / templates | `OptiForms*.ts` | Not pushed (same exclusion as on SaaS) | keep excluded |
+| `link` | `OT_NavigationItem.menuLink`, `OT_NavigationSubItem.menuLink` | Accepted, stored identically | keep |
+| `float` | `OT_EventPage.creditHours` | Accepted | keep |
+| `content` (inline section) | `OT_CampaignPage.*Section` | Accepted | keep |
+| `pattern` | `OT_ThemeManager.frontEndDomain`, `OT_VideoBlock.videoUrl` | Accepted | keep |
+| `isLocalized` on arrays | 2 properties | Accepted | keep |
+| `selectOne` enums | 78 properties | Accepted | keep |
+| Row / column display templates (`nodeType: row/column`) | `OT_LandingRow`, `OT_LandingRowSlider`, `OT_LandingColumn` | Accepted | keep |
+| `isDefault: false` template | `OT_LandingRowSlider` | Stored as `false` (no override) | keep |
+| `mayContainTypes` cycle on a fresh instance | page types | No "circular dependency" error on CMS 13: the first push already succeeds | keep (bootstrap still works, it's just not needed) |
+
+## API differences found (CMS 13 vs SaaS)
+
+- **REST access rights.** A `/_cms/v1` token carries only `sub`/`name` = client ID and scope `api:admin`, with **no roles**.
+  Content-model calls (manifest, content types) work. **Content writes** (create, upload, publish) return
+  `403 Required access is 'create'` until the client ID is given access rights in the CMS:
+  **Admin → Set Access Rights → user `<client id>`: Read, Create, Change, Publish** on the root (or on the
+  folders it should write to). The CMS has no config setting for this. Do it once per environment.
+- **Content create body:** CMS 13 rejects a top-level `displayName` (`does not exist on type 'NewContent'`). Use
+  `{"contentType": "...", "container": "<key>", "initialVersion": {"displayName": "..."}}`.
+- **Token endpoint:** `/_cms/v1/oauth/token` accepts a JSON body (what `cms-push.mjs` sends) or form data with Basic auth.
+  A form body with `client_id`/`client_secret` fields returns 400.
+- **Built-ins on a fresh instance:** only `SysContentFolder` and `BlankSection`. `manifest export` lists `BlankSection`
+  only with `--include-readonly`.
+- **CLI 3.1 dry run** still calls the server, so it also needs `NODE_EXTRA_CA_CERTS` against the local Docker CMS.
+
+## Follow-ups
+
+- **Video media:** no content type with base type `_video` exists, so editors can't upload videos into the three
+  `_video` properties (`OT_BannerBlock.backgroundVideo`, `OT_BlogPage.featuredVideo`, `OT_SlideItem.backgroundVideo`).
+  Option: a `VideoMedia` TypeScript type (`baseType: '_video'`), pushed on PaaS only.
+- **Forms on PaaS:** `OT_CampaignLandingPage` has no form picker on PaaS. Revisit if a Forms product is added.

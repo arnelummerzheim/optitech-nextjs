@@ -31,6 +31,7 @@ import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execSync } from 'node:child_process'
+import { adaptForPaas } from './cms-paas-adapt.mjs'
 
 const CLI = 'node_modules/@optimizely/cms-cli/bin/run.js'
 const MANIFEST_MEDIA_TYPE = 'application/vnd.optimizely.cms.v1.manifest+json'
@@ -74,10 +75,13 @@ console.log(`› cms:push using ${envFile}`)
 // Load creds into this process too, for the bootstrap self-POST.
 try { process.loadEnvFile(envFile) } catch { /* values still reach the CLI via --env-file */ }
 
+// CMS 13 PaaS: the manifest is adapted (scripts/cms-paas-adapt.mjs) before upload. SaaS is unchanged.
+const isPaas = (process.env.OPTIMIZELY_CMS_PLATFORM || '').toLowerCase() === 'paas'
+
 // ── 2. Run the CLI push, capturing output so we can detect the cycle error ────
-function runCliPush(extraArgs = []) {
+function runCliPush(extraArgs = [], baseArgs = cliPassthru) {
   return new Promise((resolve) => {
-    const args = [`--env-file=${envFile}`, CLI, 'config', 'push', ...cliPassthru, ...extraArgs]
+    const args = [`--env-file=${envFile}`, CLI, 'config', 'push', ...baseArgs, ...extraArgs]
     const child = spawn('node', args, { stdio: ['inherit', 'pipe', 'pipe'] })
     let output = ''
     const tee = (stream, dest) => stream.on('data', (d) => { dest.write(d); output += d.toString() })
@@ -118,7 +122,8 @@ async function getToken() {
   return data.access_token
 }
 
-async function pushManifest(manifest, token, ignoreDataLoss = false) {
+// POSTs a manifest and returns the parsed body ({ outcomes, errors }); throws only on HTTP failure.
+async function postManifest(manifest, token, ignoreDataLoss = false) {
   const res = await fetch(urls().manifest, {
     method: 'POST',
     headers: {
@@ -133,10 +138,50 @@ async function pushManifest(manifest, token, ignoreDataLoss = false) {
   let body
   try { body = JSON.parse(text) } catch { body = null }
   if (!res.ok) throw new Error(`Manifest POST failed: ${res.status} ${text}`)
+  return body ?? {}
+}
+
+const messageOf = (e) => e?.message ?? JSON.stringify(e)
+
+async function pushManifest(manifest, token, ignoreDataLoss = false) {
+  const body = await postManifest(manifest, token, ignoreDataLoss)
   if (body?.errors?.length) {
-    throw new Error('Bootstrap manifest rejected:\n' + body.errors.map((e) => `  - ${e.message ?? JSON.stringify(e)}`).join('\n'))
+    throw new Error('Bootstrap manifest rejected:\n' + body.errors.map((e) => `  - ${messageOf(e)}`).join('\n'))
   }
   return body
+}
+
+function printCycleHint() {
+  console.error('\n✖ Push failed: a first-import dependency cycle (mayContainTypes) was detected.')
+  console.error('  This is expected on a fresh CMS instance where these types do not exist yet.')
+  console.error('  Re-run with the opt-in bootstrap to create the types in two phases:')
+  console.error('      yarn cms:push --ignore-circular-dependency      (alias: --bootstrap)')
+  console.error('  Note: bootstrapping forces `ignore-data-loss-warnings`, so use it only when')
+  console.error('  you accept that (always safe on an empty instance; review on a populated one).')
+}
+
+// Two-phase create for a fresh instance (see the header comment).
+async function bootstrap(fullManifest, token) {
+  const phase1 = JSON.parse(JSON.stringify(fullManifest))
+  let stripped = 0
+  for (const ct of phase1.contentTypes ?? []) {
+    if (ct.mayContainTypes) { delete ct.mayContainTypes; stripped++ }
+  }
+
+  // Both phases force `ignore-data-loss-warnings`: stripping then restoring
+  // mayContainTypes on an already-existing type (e.g. BlankExperience) is always
+  // flagged "breaking" by the server, even though no content is actually lost.
+  console.log(`› Phase 1: creating/updating ${phase1.contentTypes?.length ?? 0} content types with mayContainTypes stripped (${stripped} had references)…`)
+  const r1 = await pushManifest(phase1, token, /* ignoreDataLoss */ true)
+  for (const o of r1?.outcomes ?? []) console.log('  ✓', o.message ?? o)
+  console.log('› Phase 1 complete.')
+
+  // Phase 2: full manifest — references now resolve against the just-created types.
+  console.log('› Phase 2: applying full manifest (restoring mayContainTypes)…')
+  const r2 = await pushManifest(fullManifest, token, /* ignoreDataLoss */ true)
+  for (const o of r2?.outcomes ?? []) console.log('  ✓', o.message ?? o)
+  console.log('› Phase 2 complete. CMS schema is in sync.')
+  return 0
 }
 
 // ── 4. Orchestrate ────────────────────────────────────────────────────────────
@@ -159,12 +204,7 @@ async function main() {
   // A first-import cycle was detected. Only auto-resolve it when explicitly
   // opted in — the fix forces ignore-data-loss-warnings (see doBootstrap above).
   if (!doBootstrap) {
-    console.error('\n✖ Push failed: a first-import dependency cycle (mayContainTypes) was detected.')
-    console.error('  This is expected on a fresh CMS instance where these types do not exist yet.')
-    console.error('  Re-run with the opt-in bootstrap to create the types in two phases:')
-    console.error('      yarn cms:push --ignore-circular-dependency      (alias: --bootstrap)')
-    console.error('  Note: bootstrapping forces `ignore-data-loss-warnings`, so use it only when')
-    console.error('  you accept that (always safe on an empty instance; review on a populated one).')
+    printCycleHint()
     return first.code || 1
   }
 
@@ -175,32 +215,49 @@ async function main() {
     return first.code
   }
 
-  // Keep the full manifest for phase 2; strip a clone for phase 1.
+  // Keep the full manifest for phase 2; bootstrap() strips a clone for phase 1.
   const fullManifest = JSON.parse(readFileSync(manifestTmp, 'utf8'))
-  const phase1 = JSON.parse(JSON.stringify(fullManifest))
-  let stripped = 0
-  for (const ct of phase1.contentTypes ?? []) {
-    if (ct.mayContainTypes) { delete ct.mayContainTypes; stripped++ }
-  }
-
-  // Both phases force `ignore-data-loss-warnings`: stripping then restoring
-  // mayContainTypes on an already-existing type (e.g. BlankExperience) is always
-  // flagged "breaking" by the server, even though no content is actually lost.
-  const token = await getToken()
-
-  console.log(`› Phase 1: creating/updating ${phase1.contentTypes?.length ?? 0} content types with mayContainTypes stripped (${stripped} had references)…`)
-  const r1 = await pushManifest(phase1, token, /* ignoreDataLoss */ true)
-  for (const o of r1?.outcomes ?? []) console.log('  ✓', o.message ?? o)
-  console.log('› Phase 1 complete.')
-
-  // Phase 2: full manifest — references now resolve against the just-created types.
-  console.log('› Phase 2: applying full manifest (restoring mayContainTypes)…')
-  const r2 = await pushManifest(fullManifest, token, /* ignoreDataLoss */ true)
-  for (const o of r2?.outcomes ?? []) console.log('  ✓', o.message ?? o)
-  console.log('› Phase 2 complete. CMS schema is in sync.')
-  return 0
+  return bootstrap(fullManifest, await getToken())
 }
 
-main()
+// CMS 13 PaaS: the CLI only builds the manifest; this script adapts and uploads it.
+async function mainPaas() {
+  console.log('› Platform: paas (CMS 13). Building the manifest, then applying PaaS adaptations…')
+  const buildArgs = cliPassthru.filter((a) => a !== '--dryRun' && a !== '--force')
+  const built = await runCliPush(['--dryRun', '--output', manifestTmp], buildArgs)
+  if (built.code !== 0 || !existsSync(manifestTmp)) {
+    console.error('✖ Could not build the manifest.')
+    return built.code || 1
+  }
+
+  const { manifest, changes } = adaptForPaas(JSON.parse(readFileSync(manifestTmp, 'utf8')))
+  console.log(`\n› PaaS adaptations (${changes.length}), see docs/cms13-paas-compatibility.md:`)
+  for (const c of changes) console.log('  ~', c)
+  if (isDryRun) return 0
+
+  const token = await getToken()
+  console.log('\n› Uploading the adapted manifest…')
+  const body = await postManifest(manifest, token)
+  for (const o of body.outcomes ?? []) console.log('  ✓', messageOf(o))
+  const errors = (body.errors ?? []).map(messageOf)
+  if (errors.length === 0) {
+    console.log('› Push complete: no rejections.')
+    return 0
+  }
+
+  for (const e of errors) console.error('  ✖', e)
+  if (!errors.some((e) => /circular dependency/i.test(e))) {
+    console.error(`\n✖ ${errors.length} rejection(s).`)
+    return 1
+  }
+  if (!doBootstrap) {
+    printCycleHint()
+    return 1
+  }
+  console.log('\n› Detected a first-import dependency cycle. Bootstrapping (--ignore-circular-dependency set)…')
+  return bootstrap(manifest, token)
+}
+
+;(isPaas ? mainPaas() : main())
   .then((code) => { cleanup(); process.exit(code ?? 0) })
   .catch((err) => { cleanup(); console.error('\n✖', err.message); process.exit(1) })
