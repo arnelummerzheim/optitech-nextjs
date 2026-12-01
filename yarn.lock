@@ -1022,14 +1022,14 @@
   resolved "https://registry.yarnpkg.com/@opentelemetry/api/-/api-1.9.1.tgz#c1b0346de336ba55af2d5a7970882037baedec05"
   integrity sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==
 
-"@optimizely/cms-cli@^3.0.0":
-  version "3.0.2"
-  resolved "https://registry.yarnpkg.com/@optimizely/cms-cli/-/cms-cli-3.0.2.tgz#67b4024378c760eb50795dadcf61c367a5e6b82c"
-  integrity sha512-qfJblYJc8YbIxrillMh/yrcc5dUSVFIA7Ajupz5hv7VX14k8HCS9xYfc1D71Hvy3axU0a0cWlfowclB7FGFovw==
+"@optimizely/cms-cli@^3.1.0":
+  version "3.1.0"
+  resolved "https://registry.yarnpkg.com/@optimizely/cms-cli/-/cms-cli-3.1.0.tgz#cf5a55081e636389b3f13621e6d40ab89d196885"
+  integrity sha512-9sRY+NhW8YHjScKK0ma5tleZiLkfo1Ddai199PFahb+Au+3XcIU3uqLVTTewAdds0DrC7mjDQWOZQ9+H52HzRA==
   dependencies:
     "@inquirer/prompts" "^7.4.0"
     "@oclif/core" "^4.2.10"
-    "@optimizely/cms-sdk" "3.0.2"
+    "@optimizely/cms-sdk" "3.1.0"
     chalk "^5.4.1"
     conf "^13.1.0"
     dotenv "^16.5.0"
@@ -1038,12 +1038,13 @@
     openapi-fetch "^0.13.5"
     ora "^8.2.0"
     uuid "^14.0.0"
-    zod "^3.24.2"
+    yazl "^3.3.1"
+    zod "^4.6.6"
 
-"@optimizely/cms-sdk@3.0.2", "@optimizely/cms-sdk@^3.0.0":
-  version "3.0.2"
-  resolved "https://registry.yarnpkg.com/@optimizely/cms-sdk/-/cms-sdk-3.0.2.tgz#a7ff4b70522466858c28b86d80d483969769317b"
-  integrity sha512-bGxatWQeVrnTy2A5PP6iU9oZO6qDa0t9cO80cY1Z1sk32SH7S1JnSj+JA/5rJmE1waJt9xF//j2nHWCNAaa4Uw==
+"@optimizely/cms-sdk@3.1.0", "@optimizely/cms-sdk@^3.1.0":
+  version "3.1.0"
+  resolved "https://registry.yarnpkg.com/@optimizely/cms-sdk/-/cms-sdk-3.1.0.tgz#3429c067b2e3fa1581e6d3fe0a11ba47fedf185b"
+  integrity sha512-RamcJjQbWmbb/Xa408av0vW6tNhj0a5IhRBrx9wh+Tt1w8ELBxXjZ5WMXcWKOBK0KMYjeUjccg+lE3yPrrLtMA==
   dependencies:
     "@opentelemetry/api" "^1.9.0"
 
@@ -2236,6 +2237,11 @@ browserslist@^4.24.0:
     electron-to-chromium "^1.5.439"
     node-releases "^2.0.57"
     update-browserslist-db "^1.3.3"
+
+buffer-crc32@^1.0.0:
+  version "1.0.0"
+  resolved "https://registry.yarnpkg.com/buffer-crc32/-/buffer-crc32-1.0.0.tgz#a10993b9055081d55304bd9feb4a072de179f405"
+  integrity sha512-Db1SbgBS/fg/392AblrMJk97KggmvYhr4pB5ZIMTWtaivCPMWLkmb7m21cJvpvgK+J3nsU2CmmixNBZx4vFj/w==
 
 buffer-equal-constant-time@^1.0.1:
   version "1.0.1"
@@ -5722,6 +5728,13 @@ yallist@^3.0.2:
   resolved "https://registry.yarnpkg.com/yallist/-/yallist-3.1.1.tgz#dbb7daf9bfd8bac9ab45ebf602b8cbad0d5d08fd"
   integrity sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==
 
+yazl@^3.3.1:
+  version "3.3.1"
+  resolved "https://registry.yarnpkg.com/yazl/-/yazl-3.3.1.tgz#a69abad02d80739d3b1a7ffcca8434422477432c"
+  integrity sha512-BbETDVWG+VcMUle37k5Fqp//7SDOK2/1+T7X8TD96M3D9G8jK5VLUdQVdVjGi8im7FGkazX7kk5hkU8X4L5Bng==
+  dependencies:
+    buffer-crc32 "^1.0.0"
+
 yocto-queue@^0.1.0:
   version "0.1.0"
   resolved "https://registry.yarnpkg.com/yocto-queue/-/yocto-queue-0.1.0.tgz#0294eb3dee05028d31ee1a5fa2c556a6aaf10a1b"
@@ -5737,12 +5750,7 @@ yoctocolors-cjs@^2.1.3:
   resolved "https://registry.yarnpkg.com/zod-validation-error/-/zod-validation-error-4.0.2.tgz#bc605eba49ce0fcd598c127fee1c236be3f22918"
   integrity sha512-Q6/nZLe6jxuU80qb/4uJ4t5v2VEZ44lzQjPDhYJNztRQ4wyWc6VF3D3Kb/fAuPetZQnhS3hnajCf9CsWesghLQ==
 
-zod@^3.24.2:
-  version "3.25.76"
-  resolved "https://registry.yarnpkg.com/zod/-/zod-3.25.76.tgz#26841c3f6fd22a6a2760e7ccb719179768471e34"
-  integrity sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==
-
-"zod@^3.25.0 || ^4.0.0":
+"zod@^3.25.0 || ^4.0.0", zod@^4.6.6:
   version "4.6.7"
   resolved "https://registry.yarnpkg.com/zod/-/zod-4.6.7.tgz#e806cf64a7f4e37635ce9f2f52c04c3766f75e5b"
   integrity sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==
