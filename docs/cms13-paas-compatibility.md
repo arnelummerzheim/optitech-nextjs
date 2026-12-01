@@ -57,8 +57,7 @@ With `OPTIMIZELY_CMS_PLATFORM=paas`, `scripts/cms-push.mjs` lets the CLI build t
   **Settings → Access Rights → Set Access Rights → Root → Add User/Group → (under *API KEYS*) `<client id>`:
   Read, Create, Change, Delete, Publish**, tick *Apply settings for all subitems*, save (or grant it only on the folders it
   should write to). The CMS has no config setting for this. Do it once per environment.
-- **Uploads and creates start as drafts.** Publish with `POST /_cms/v1/content/<key>/versions/<version>:publish`
-  (`opt cms saas content publish <key> <version>`).
+- **Uploads and creates start as drafts.** Publish them afterwards (verified with `opt cms saas content publish <key> <version>`).
 - **Media URLs in Graph are relative** (`_metadata.url.default = /globalassets/...`, `url.base = null`) until a CMS
   Application with a host exists. The frontend has to prefix the CMS host for images.
 - **Content create body:** CMS 13 rejects a top-level `displayName` (`does not exist on type 'NewContent'`). Use
