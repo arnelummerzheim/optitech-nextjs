@@ -88,6 +88,13 @@ With `OPTIMIZELY_CMS_PLATFORM=paas`, `scripts/cms-push.mjs` lets the CLI build t
   `url.base = null` (handled by the frontend's media proxy). Media items have `locale: ""`.
 - **Visual Builder preview** (local, `localhost:3050`): page renders in the iframe with theme, nav and footer, edits show
   live (content-saved events), images load through the media proxy, no CSP / frame-ancestors errors.
+- **Graph schema only updates at startup.** The CMS sends its content-type schema to Graph when it starts (and
+  with the Graph full sync job), not when `cms:push` adds types. Content of types added after the last startup is
+  sent to Graph but dropped (verified locally: seeded pages were missing from Graph even after a restart). On a
+  fresh instance: `cms:push` → `scripts/seed-paas-content.mjs` → Graph full sync on that environment.
+- **Seed script.** `CMS_ENV_FILE=<env> node scripts/seed-paas-content.mjs --host <frontend host>` creates the
+  Application (host language `en`), theme, footer, Home and a demo page, then publishes them. It refuses to run
+  twice (checks the Application). Publish path: `POST /content/<key>/versions/<version>:publish`.
 - **Open: on-page highlights.** Hovering/clicking a field in the preview doesn't highlight or select it. The preview has
   `data-epi-edit` + `data-epi-block-id` on every field/element and `communicationinjector.js` is loaded; CMS 13.5's
   injector reads `data-epi-edit` **and** `data-epi-property-name`, so the attribute name isn't the cause (paas2's
