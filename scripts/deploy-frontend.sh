@@ -52,11 +52,43 @@ export OPTI_CLIENT_SECRET="$OPTI_FRONTEND_CLIENT_SECRET"
 
 [[ -f "$ROOT/yarn.lock" ]] || { echo "ERROR: yarn.lock missing; Frontend Hosting needs it." >&2; exit 1; }
 
-echo "Frontend Hosting deploy: project $OPTI_PROJECT_ID, target $TARGET, prefix $PREFIX"
-opt dxp auth test
+if [[ -n "$(git -C "$ROOT" status --porcelain)" ]]; then
+  echo "ERROR: uncommitted changes. The package is built from committed (tracked) files; commit first." >&2
+  exit 1
+fi
 
-opt dxp ship "$ROOT" \
-  --type=head \
-  --target="$TARGET" \
-  --prefix="$PREFIX" \
-  --version="$(date -u +%Y%m%d%H%M%S)"
+echo "Frontend Hosting deploy: project $OPTI_PROJECT_ID, target $TARGET, prefix $PREFIX"
+opt dxp auth test >/dev/null
+
+version="$(date -u +%Y%m%d%H%M%S)"
+package="${PREFIX}.head.app.${version}.zip"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"; unset OPTI_PROJECT_ID OPTI_CLIENT_KEY OPTI_CLIENT_SECRET OPTI_FRONTEND_PROJECT_ID OPTI_FRONTEND_CLIENT_KEY OPTI_FRONTEND_CLIENT_SECRET' EXIT
+
+# Stage the tracked files (never .env*, node_modules or .next), minus local tooling listed in .zipignore,
+# and zip them with the classic zip tool. Packages from `opt dxp ship` (Zip 4.5 with data descriptors)
+# failed DXP's container build for the CMS; the working paas2 head packages were built like this.
+mkdir -p "$work/src"
+git -C "$ROOT" ls-files -z \
+  | grep -zvE '^(\.claude|\.agents|\.codegraph|\.impeccable|\.vscode)/|^\.mcp\.json$|^\.env' \
+  | rsync -a --from0 --files-from=- "$ROOT/" "$work/src/"
+(cd "$work/src" && zip -r -q "../$package" ./)
+echo "Created $package ($(du -h "$work/$package" | cut -f1))"
+
+opt dxp package upload "$work/$package" >/dev/null
+echo "Uploaded $package. Deploying to $TARGET..."
+result="$(opt dxp deployment start --target="$TARGET" --packages="$package" --watch)"
+read -r deploymentId status < <(printf '%s' "$result" | python3 -I -c '
+import json, sys
+text = sys.stdin.read()
+data = json.loads(text[text.find("{"):])
+print(data.get("id", ""), data.get("status", ""))')
+echo "Deployment $deploymentId: $status"
+
+if [[ "$status" == "AwaitingVerification" ]]; then
+  opt dxp deployment complete "$deploymentId" --watch >/dev/null
+  echo "Deployment $deploymentId completed."
+elif [[ "$status" != "Succeeded" ]]; then
+  echo "ERROR: deployment $deploymentId ended as '$status'. See: opt dxp deployment logs $deploymentId" >&2
+  exit 1
+fi
