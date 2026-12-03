@@ -95,11 +95,12 @@ With `OPTIMIZELY_CMS_PLATFORM=paas`, `scripts/cms-push.mjs` lets the CLI build t
 - **Seed script.** `CMS_ENV_FILE=<env> node scripts/seed-paas-content.mjs --host <frontend host>` creates the
   Application (host language `en`), theme, footer, Home and a demo page, then publishes them. It refuses to run
   twice (checks the Application). Publish path: `POST /content/<key>/versions/<version>:publish`.
-- **Open: on-page highlights.** Hovering/clicking a field in the preview doesn't highlight or select it. The preview has
-  `data-epi-edit` + `data-epi-block-id` on every field/element and `communicationinjector.js` is loaded; CMS 13.5's
-  injector reads `data-epi-edit` **and** `data-epi-property-name`, so the attribute name isn't the cause (paas2's
-  `data-epi-property-name` fix targeted an older build). The editor creates no overlay items. Editing via the outline
-  panel works.
+- **On-page highlights work on DXP, not locally.** On Integration (CMS on DXP, frontend on Frontend Hosting, both
+  HTTPS on real hosts) hovering a field in the preview highlights it. Against the local Docker CMS
+  (`https://localhost:5000` with a dev certificate, frontend on `http://localhost:3050`) the editor creates no overlay
+  items, so the cause is the local setup, not the frontend code. The preview has `data-epi-edit` +
+  `data-epi-block-id` on every field/element; CMS 13.5's `communicationinjector.js` reads `data-epi-edit` **and**
+  `data-epi-property-name`, so no attribute change is needed. Locally, edit through the outline panel.
 
 ## Follow-ups
 
