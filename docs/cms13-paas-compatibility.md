@@ -108,3 +108,8 @@ With `OPTIMIZELY_CMS_PLATFORM=paas`, `scripts/cms-push.mjs` lets the CLI build t
   `_video` properties (`OT_BannerBlock.backgroundVideo`, `OT_BlogPage.featuredVideo`, `OT_SlideItem.backgroundVideo`).
   Option: a `VideoMedia` TypeScript type (`baseType: '_video'`), pushed on PaaS only.
 - **Forms on PaaS:** `OT_CampaignLandingPage` has no form picker on PaaS. Revisit if a Forms product is added.
+- **Local CMS:** paused until it has its own Graph index. Running it with Integration's keys (as in the 2026-12-01 test
+  above) let two CMS instances write schemas into one index; together with failed purge/rebuild attempts that corrupted
+  Integration's Graph and needed a wipe by the Graph team. Until then, develop against the Integration CMS.
+- **Not verified on PaaS yet:** the CMP publish webhook end to end, Feature Experimentation variations, the commerce
+  catalog as an external Graph source, Opal tools, and `yarn cms:pull` (it only reads `.env.<branch>` / `.env.local`).

@@ -57,6 +57,7 @@ The App Router lives under `app/`, with the public marketing site grouped in `ap
 | [`DESIGN.md`](DESIGN.md) | Color strategy, typography, elevation, motion, component specs |
 | [`Optimizely.md`](Optimizely.md) | CMS integration patterns, page / experience types, Graph queries |
 | [`CLAUDE.md`](CLAUDE.md) | Repo conventions and the CMS block-authoring workflow |
+| [`docs/cms13-paas-compatibility.md`](docs/cms13-paas-compatibility.md) | Running on CMS 13 PaaS: model push adaptations, REST differences, site setup gotchas |
 
 For adding or editing CMS blocks, see the **optimizely-block** skill below — it encodes the exact workflow and the seven required artifacts.
 
@@ -168,6 +169,40 @@ The ThemeManager item whose **Front-end Domain** matches your site must be **cre
 - **Shared across languages** (edited in the default language only): Front-end Domain, logo, colors and theme axes, CTA URL, Footer Block reference, and all integration IDs.
 
 If a language has no ThemeManager version, the site still renders, falling back to the English (default-locale) theme, so colors and integrations stay intact. The header, nav, and SEO defaults then show in English on that language's pages. The referenced **Footer** block works the same way: translate it in each language for a localized footer, otherwise English is used.
+
+## Run on CMS 13 PaaS
+
+The same app also runs against **Optimizely CMS 13 PaaS** (DXP), with content from Optimizely Graph. The backend is
+[optitech-cms13](https://github.com/arnelummerzheim/optitech-cms13) (private); its README covers the CMS side. Everything
+above stays valid for CMS SaaS, which remains the default.
+
+**Switch:** set `OPTIMIZELY_CMS_PLATFORM=paas`. That selects the SDK's `paas` platform, the `/_cms/v1` REST API on the CMS
+host, a media proxy (`/globalassets`, `/contentassets`, `/siteassets` → CMS) and the CMS origin in the CSP
+`frame-ancestors`. Variable names: [`.env.paas.example`](.env.paas.example). Without the variable nothing changes for SaaS.
+
+**Local development:** point `.env.local` at the **Integration** CMS and its Graph single key, then `yarn dev`. Don't run a
+local CMS with Integration's Graph keys (see the optitech-cms13 README).
+
+**Content model and starter content** (fresh instance):
+
+```bash
+CMS_ENV_FILE=.env.paas-integration yarn cms:push:bootstrap    # first push; later: yarn cms:push
+CMS_ENV_FILE=.env.paas-integration node scripts/seed-paas-content.mjs --host <frontend host>
+```
+
+Then run **"Optimizely Graph Full Synchronization"** once in the CMS (Settings → Scheduled Jobs): Graph only learns new
+content types at CMS startup or through that job.
+
+**Frontend Hosting deploy** (Integration only):
+
+```bash
+./scripts/deploy-frontend.sh
+```
+
+It ships the committed source (it refuses uncommitted changes), lets Frontend Hosting build it, and completes the
+deployment. It needs `OPTI_FRONTEND_PROJECT_ID`, `OPTI_FRONTEND_CLIENT_KEY`, `OPTI_FRONTEND_CLIENT_SECRET` in `.env.local`.
+In the Frontend Hosting App Settings set only `OPTIMIZELY_CMS_PLATFORM=paas` and `NEXT_PUBLIC_SITE_URL`; the platform
+injects the Graph keys and `OPTIMIZELY_CMS_URL`.
 
 ## CMP Content Preview
 
